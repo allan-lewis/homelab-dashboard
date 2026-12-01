@@ -67,9 +67,16 @@ To find candidate checks to tag, check Prometheus
 `key`/`name`/`slo_*` for `gatus_results_total`.
 
 **SLO target is three nines (99.9%)**, strict red/green (no amber) on
-both the headline pill and the daily boxes — `SLO_TARGET` in
-`src/frontend/slo.rs`. Gray boxes mean no data for that day, not a
-failure.
+the headline pill — `SLO_TARGET` in `src/frontend/slo.rs`. Gray boxes
+mean no data for that day, not a failure.
+
+**The daily boxes use a different, finer-grained threshold than
+`SLO_TARGET`**: green only at a full 100% for that day, amber (`rgb(245,
+158, 11)`, `.slo-day-box.warning` in `index.html`) for ≥99% and <100%,
+red below 99% (`slo_day_box_class` in `slo.rs`). This is intentionally
+not tied to the 99.9% headline target — the day grid is meant to show
+partial-outage days distinctly from full-outage days, which the
+headline's binary pass/fail doesn't need to do.
 
 **Live state logic** (`fetch_gatus_live_status` in `metrics.rs`): `Down`
 if `gatus_results_endpoint_success` is 0 right now; `Unstable` if
@@ -323,3 +330,33 @@ the same column, not centered independently).
   also tried and reverted — user wanted the quadrant-cutout + inset
   approach specifically. If asked to revisit the icon again, prefer
   small adjustments to the current geometry over reinventing it.
+
+## Release / versioning (Docker Hub, not GitHub)
+
+There is **no CI config in this repo** (no `.github/workflows`, no
+Dockerfile-triggered Docker Hub automated build — its Docker Hub repo
+settings show `is_automated: false`). Something external, outside this
+repo, watches pushes to `main` on GitHub and rebuilds+pushes the `latest`
+tag to Docker Hub under `allanelewis/homelab-dashboard` — observed to
+take **about 30 minutes** after a push lands. There is no git-tag
+versioning either; `git tag -l` is empty on this repo, it's not the
+mechanism in use.
+
+Versioning instead happens **as Docker Hub tags**, applied manually
+(by Claude, when asked) after the fact: once the `latest` tag's digest
+changes to reflect the new push, pull it, retag it `vYYYY.MM.N`, and
+push that tag — e.g. `v2026.11.0` and `v2026.11.1` both point at the
+exact digest `latest` had right after their respective merge. The `N` is
+a sequence within the month, not a day-of-month. Check existing tags
+first (`curl -s
+"https://hub.docker.com/v2/repositories/allanelewis/homelab-dashboard/tags?page_size=25&ordering=last_updated"`)
+to find the current `latest` digest and the most recent `vYYYY.MM.N` to
+know what to increment. `docker` on this machine is already
+authenticated to Docker Hub as `allanelewis` — no login step needed.
+
+When asked to "commit, push, and tag" a change: commit + push to GitHub
+first, then poll the Docker Hub `latest` tag's digest (it won't change
+until the external build finishes, ~30 min later — pace polling to that,
+don't hammer it every few seconds) until it differs from the digest
+recorded before the push, then `docker pull`/`tag`/`push` the new
+version tag.
