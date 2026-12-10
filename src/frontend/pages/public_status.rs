@@ -48,8 +48,8 @@ pub fn PublicStatusPage() -> impl IntoView {
 
             <div class="public-status-main">
                 <div class="public-status-content">
-                    <h1>"Allan's Home Lab Status"</h1>
-                    <p class="public-status-subtitle">"28-day uptime for key services."</p>
+                    <h1>"Service Status"</h1>
+                    <p class="public-status-subtitle">"28-day SLOs for key services"</p>
 
                     {move || {
                         if !loaded.get() {
